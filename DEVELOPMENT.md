@@ -53,7 +53,24 @@ CATTGCCATGATAACGT_CGACTACATTGA_16A:AE01-250401012:9:...:R011C009:0320:9991
 
 结论:纯流式任务(读一条、改 tag、写一条),内存天然恒定。选 **C + htslib**,既满足极致性能,又避免了 Python 每记录循环的开销。
 
-编译环境使用 seekark 环境的 htslib 1.24(系统自带 htslib 1.9 缺少 `libcrypto.so.10` 依赖):
+### 3.1 编译环境与库要求
+
+**工具链**:系统 gcc(`/usr/bin/gcc`)。
+
+**htslib 来源**:必须用 htslib **1.24**(seekark 环境 `/PROJ2/FLOAT/luoyunchao/software/micromamba/envs/seekark`)。系统自带的 htslib 1.9(`/PROJ/software/htslib-1.9`)**无法链接**——其 `libhts.so` 依赖已废弃的 `libcrypto.so.10`(OpenSSL 1.0),系统无此库。
+
+**动态链接依赖**(`libhts.so` 的运行时依赖,均位于 seekark env 的 `lib/`,由 `-rpath` 定位):
+
+| 库 | 用途 |
+|---|---|
+| libhts | BAM 读写 |
+| libdeflate | 快速 deflate 压缩 |
+| liblzma | CRAM/LZMA |
+| libbz2 | BZ2 压缩 |
+| libz | zlib |
+| glibc / libm / libpthread / libdl | 系统运行时 |
+
+**编译命令**:
 
 ```bash
 ENV=/PROJ2/FLOAT/luoyunchao/software/micromamba/envs/seekark
@@ -61,6 +78,12 @@ gcc -O3 -o add_bc add_bc.c \
   -I$ENV/include -L$ENV/lib -lhts -lpthread -lz -lm \
   -Wl,-rpath,$ENV/lib
 ```
+
+- `-I$ENV/include`:htslib 头文件;
+- `-L$ENV/lib -lhts`:链接 libhts;
+- `-Wl,-rpath,$ENV/lib`:运行时让 loader 从 seekark env 定位 libhts 及其依赖。
+
+**静态编译(暂不可行)**:完全/部分静态链接需所有依赖的 `.a`。当前可用:`libhts.a`、`libbz2.a`、`libz.a`,及系统 `libc.a`/`libpthread.a`/`libm.a`/`libdl.a`;但**缺少 `libdeflate.a` 与 `liblzma.a`**,需先补装这两个静态库(或重编 htslib 关闭相应特性)才能静态链接。
 
 ---
 
