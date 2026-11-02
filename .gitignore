@@ -1,2 +1,6 @@
 # Claude Code 本地配置
 .claude/
+
+# 编译产物(二进制不进版本库)
+/add_bc
+/add_bc_static
