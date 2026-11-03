@@ -49,7 +49,6 @@ CATTGCCATGATAACGT_CGACTACATTGA_16A:AE01-250401012:9:...:R011C009:0320:9991
 |---|---|---|---|
 | pysam(Python) | ~几十万条/s | 低 | 低 |
 | **C + htslib(选用)** | **~200 万条/s** | **2–6 MB** | 中 |
-| Rust(noodles/rust-htslib) | 接近 C | 低 | 中 |
 
 结论:纯流式任务(读一条、改 tag、写一条),内存天然恒定。选 **C + htslib**,既满足极致性能,又避免了 Python 每记录循环的开销。
 
@@ -83,7 +82,13 @@ gcc -O3 -o add_bc add_bc.c \
 - `-L$ENV/lib -lhts`:链接 libhts;
 - `-Wl,-rpath,$ENV/lib`:运行时让 loader 从 seekark env 定位 libhts 及其依赖。
 
-**静态编译(暂不可行)**:完全/部分静态链接需所有依赖的 `.a`。当前可用:`libhts.a`、`libbz2.a`、`libz.a`,及系统 `libc.a`/`libpthread.a`/`libm.a`/`libdl.a`;但**缺少 `libdeflate.a` 与 `liblzma.a`**,需先补装这两个静态库(或重编 htslib 关闭相应特性)才能静态链接。
+**静态编译(已解决,见 `build_static.sh`)**:完全静态链接需所有依赖的 `.a`。seekark env 的 `libhts.a` 依赖 `libdeflate`/`liblzma`/`libz`/`libbz2`,而其中 `libdeflate.a` 与 `liblzma.a` 缺失。破解办法:
+
+1. **libdeflate.a**:从源码编译(`git clone https://github.com/ebiggers/libdeflate.git`),`cmake` 一编即得 `libdeflate.a`;
+2. **liblzma.a**:直接绕开——**BAM 不需要 lzma**(仅 CRAM 用),htslib 用 `./configure --disable-lzma --disable-bz2` 重编即可去掉该依赖;
+3. 用新编的 `libhts.a` + `libdeflate.a` + 系统 `libz.a`/`libm.a` 静态链接。
+
+产物 `add_bc_static` 约 4.7 MB、`statically linked`、输出与动态版逐字节一致、`-t 16` 约 500 万条/s(与动态版持平)。一键复现:`./build_static.sh`。
 
 ---
 
@@ -270,4 +275,5 @@ cd /PROJ2/FLOAT/luoyunchao/dev/bam-tag
 - 正确实现 10x 式 `CB`/`CR`/`UB`/`UR`,CR 由纠错标记重建,支持变长 barcode;
 - 缩短 QNAME 保留 flowcell 唯一标识,不破坏 paired-end 配对;
 - 关键坑是 htslib 1.24 的 `l_extranul` 字段——改 QNAME 长度必须同时维护 `l_qname` 与 `l_extranul`;
-- 性能甜点 `-t 16` ≈ 199 万条/s,全文件约 9 分钟。
+- 性能甜点 `-t 16` ≈ 199 万条/s(§7 高负载测量),低负载复测 ~500 万条/s;静态版与动态版持平,全文件约 4–9 分钟。
+

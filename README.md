@@ -7,17 +7,27 @@
 ```bash
 cd /PROJ2/FLOAT/luoyunchao/dev/bam-tag
 
-# 二进制已编译好,直接运行(约 9 分钟 / 10.5 亿条)
-./add_bc -o /path/out.tagged.bam -t 16 /path/in.bam
+# 静态单文件版(推荐,无依赖)或动态版均可,-t 16 约 4 分钟 / 10.5 亿条
+./add_bc_static -o /path/out.tagged.bam -t 16 /path/in.bam
+# 或动态版:./add_bc -o /path/out.tagged.bam -t 16 /path/in.bam
 ```
 
 ## 重新编译(如改了源码)
+
+### C 版本(需 htslib 1.24)
 
 ```bash
 ENV=/PROJ2/FLOAT/luoyunchao/software/micromamba/envs/seekark
 gcc -O3 -o add_bc add_bc.c \
   -I$ENV/include -L$ENV/lib -lhts -lpthread -lz -lm \
   -Wl,-rpath,$ENV/lib
+```
+
+### C 版本(静态单文件,推荐分发)
+
+```bash
+./build_static.sh        # 产出 add_bc_static,约 4.7 MB,无动态库依赖
+# 内部:编译 libdeflate.a + 重编 htslib(--disable-lzma --disable-bz2)+ 静态链接
 ```
 
 ## 参数
