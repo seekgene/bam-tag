@@ -97,6 +97,7 @@ static void trim_qname(bam1_t *b, const char *new_qname) {
 
 int main(int argc, char **argv) {
     const char *out_path = NULL;
+    const char *ref_path = NULL;  /* CRAM 参考基因组 fasta(带 .fai),BAM 无需 */
     int n_threads = 16;
     long max_records = 0;         /* 0 = all */
     long report_every = 1000000;
@@ -109,23 +110,26 @@ int main(int argc, char **argv) {
         {"max-records",  required_argument, 0, 'n'},
         {"report-every", required_argument, 0, 'r'},
         {"keep-qname",   no_argument,       0, 'k'},
+        {"reference",    required_argument, 0, 'T'},
         {0, 0, 0, 0}
     };
 
-    while ((opt = getopt_long(argc, argv, "o:t:n:r:k", longopts, NULL)) != -1) {
+    while ((opt = getopt_long(argc, argv, "o:t:n:r:kT:", longopts, NULL)) != -1) {
         switch (opt) {
             case 'o': out_path = optarg; break;
             case 't': n_threads = atoi(optarg); break;
             case 'n': max_records = atol(optarg); break;
             case 'r': report_every = atol(optarg); break;
             case 'k': keep_qname = 1; break;
+            case 'T': ref_path = optarg; break;
             default:
-                fprintf(stderr, "usage: %s [options] in.bam\n", argv[0]);
-                fprintf(stderr, "  -o out.bam   output (required)\n");
+                fprintf(stderr, "usage: %s [options] in.bam|in.cram\n", argv[0]);
+                fprintf(stderr, "  -o out.bam   output BAM (required)\n");
                 fprintf(stderr, "  -t N         compression threads (default 16)\n");
                 fprintf(stderr, "  -n N         process only first N records (0 = all)\n");
                 fprintf(stderr, "  -r N         report every N records\n");
                 fprintf(stderr, "  -k           keep full qname (default: trim barcode/umi prefix)\n");
+                fprintf(stderr, "  -T ref.fa    reference fasta for CRAM input (with .fai)\n");
                 return 1;
         }
     }
@@ -135,6 +139,10 @@ int main(int argc, char **argv) {
 
     samFile *in = sam_open(in_path, "r");
     if (!in)  { perror("sam_open in");  return 1; }
+    if (ref_path && hts_set_fai_filename(in, ref_path) != 0) {
+        fprintf(stderr, "failed to set reference %s\n", ref_path);
+        return 1;
+    }
     samFile *out = sam_open(out_path, "wb");
     if (!out) { perror("sam_open out"); return 1; }
 

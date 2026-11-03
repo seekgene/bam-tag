@@ -26,8 +26,8 @@ gcc -O3 -o add_bc add_bc.c \
 ### C 版本(静态单文件,推荐分发)
 
 ```bash
-./build_static.sh        # 产出 add_bc_static,约 4.7 MB,无动态库依赖
-# 内部:编译 libdeflate.a + 重编 htslib(--disable-lzma --disable-bz2)+ 静态链接
+./build_static.sh        # 产出 add_bc_static,约 5.4 MB,无动态库依赖
+# 内部:编译 libdeflate.a + liblzma.a + 重编 htslib,静态链接
 ```
 
 ## 参数
@@ -39,6 +39,19 @@ gcc -O3 -o add_bc add_bc.c \
 | `-n N` | 只处理前 N 条(0 = 全部,测试用) |
 | `-r N` | 每 N 条打印吞吐 |
 | `-k` | 保留完整 QNAME(默认缩短) |
+| `-T ref.fa` | CRAM 输入时的参考基因组(带 `.fai`);BAM 无需 |
+
+## CRAM 输入
+
+输入可为 BAM 或 CRAM(`sam_open` 自动识别)。读 CRAM 需提供参考基因组:
+
+```bash
+./add_bc_static -T /path/genome.fa -o out.tagged.bam -t 16 in.cram
+# 或靠环境变量(免 -T):export REF_PATH=/path/to/refcache
+```
+
+- CRAM 若**内嵌参考**(embedded reference)则无需 `-T`;
+- 输出始终是 BAM。已验证默认 codec 与 lzma codec 的 CRAM,输出记录与 BAM 输入逐条一致(仅 CRAM 不保留原始 aux tag 顺序,属格式固有特性)。
 
 ## 输出 tag
 

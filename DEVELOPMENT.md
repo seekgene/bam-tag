@@ -82,13 +82,13 @@ gcc -O3 -o add_bc add_bc.c \
 - `-L$ENV/lib -lhts`:链接 libhts;
 - `-Wl,-rpath,$ENV/lib`:运行时让 loader 从 seekark env 定位 libhts 及其依赖。
 
-**静态编译(已解决,见 `build_static.sh`)**:完全静态链接需所有依赖的 `.a`。seekark env 的 `libhts.a` 依赖 `libdeflate`/`liblzma`/`libz`/`libbz2`,而其中 `libdeflate.a` 与 `liblzma.a` 缺失。破解办法:
+**静态编译(已解决,见 `build_static.sh`)**:完全静态链接需所有依赖的 `.a`。seekark env 的 `libhts.a` 依赖 `libdeflate`/`liblzma`/`libz`/`libbz2`,而其中 `libdeflate.a` 与 `liblzma.a` 缺失。破解办法(均从源码编译):
 
-1. **libdeflate.a**:从源码编译(`git clone https://github.com/ebiggers/libdeflate.git`),`cmake` 一编即得 `libdeflate.a`;
-2. **liblzma.a**:直接绕开——**BAM 不需要 lzma**(仅 CRAM 用),htslib 用 `./configure --disable-lzma --disable-bz2` 重编即可去掉该依赖;
-3. 用新编的 `libhts.a` + `libdeflate.a` + 系统 `libz.a`/`libm.a` 静态链接。
+1. **libdeflate.a**:`git clone https://github.com/ebiggers/libdeflate.git` + `cmake`;
+2. **liblzma.a**:`xz` 源码 `./configure --disable-shared` + `make install`(CRAM 的 lzma codec 需要);
+3. **libbz2**:保持 `--disable-bz2`(CRAM 3.x 基本不用 bz2;如需可补 `libbz2.a`)。
 
-产物 `add_bc_static` 约 4.7 MB、`statically linked`、输出与动态版逐字节一致、`-t 16` 约 500 万条/s(与动态版持平)。一键复现:`./build_static.sh`。
+产物 `add_bc_static` 约 5.4 MB、`statically linked`、输出与动态版逐字节一致、`-t 16` 约 500 万条/s(与动态版持平)。支持 BAM 与 CRAM 输入。一键复现:`./build_static.sh`。
 
 ---
 
@@ -253,8 +253,10 @@ hts_set_threads(out, n_threads);          // 写端:BGZF 多线程压缩(收益�
 
 ```bash
 cd /PROJ2/FLOAT/luoyunchao/dev/bam-tag
-./add_bc -o /path/out.tagged.bam -t 16 \
+./add_bc_static -o /path/out.tagged.bam -t 16 \
   /path/in.bam
+# CRAM 输入需带参考(或设 REF_PATH):
+./add_bc_static -T /path/genome.fa -o out.bam -t 16 in.cram
 ```
 
 | 参数 | 说明 |
@@ -264,8 +266,9 @@ cd /PROJ2/FLOAT/luoyunchao/dev/bam-tag
 | `-n N` | 只处理前 N 条(0 = 全部,测试用) |
 | `-r N` | 每 N 条打印吞吐 |
 | `-k` | 保留完整 QNAME(默认缩短) |
+| `-T ref.fa` | CRAM 输入时的参考基因组(带 `.fai`) |
 
-输出体积会因新增 tag 略增、因缩短 QNAME 略减,预留约 47.6 GB 空间。
+输入可为 BAM 或 CRAM;输出始终 BAM。CRAM 若不内嵌参考,需 `-T` 或 `REF_PATH`。
 
 ---
 
