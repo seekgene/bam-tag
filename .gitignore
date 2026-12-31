@@ -1,6 +1,14 @@
-# Claude Code 本地配置
+# Claude Code local config
 .claude/
 
-# 编译产物(二进制不进版本库)
+# Build artifacts (binaries are not checked in)
 /add_bc
 /add_bc_static
+*.o
+*.a
+
+# Test scratch data
+tests/data/
+
+# OS cruft
+.DS_Store

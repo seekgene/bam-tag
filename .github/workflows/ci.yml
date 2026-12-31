@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libhts-dev samtools
+
+      - name: Build (dynamic link)
+        run: make HTSLIB_PREFIX=/usr
+
+      - name: Test
+        run: make test
+
+  static-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install samtools (for the test suite)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y samtools
+
+      - name: Build static binary
+        run: ./scripts/build_static.sh
+
+      - name: Test static binary
+        run: ./tests/run_tests.sh
+        env:
+          ADD_BC: ${{ github.workspace }}/add_bc_static
