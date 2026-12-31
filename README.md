@@ -61,7 +61,7 @@ Requires a C compiler and htslib >= 1.10 (developed and tested with 1.24 —
 very old distro builds may fail to link, see `docs/DEVELOPMENT.md` §3.1):
 
 ```bash
-git clone <this repository>
+git clone https://github.com/seekgene/bam-tag.git
 cd bam-tag
 make HTSLIB_PREFIX=/path/to/prefix    # e.g. a conda/micromamba env prefix
 ```
