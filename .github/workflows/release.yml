@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install samtools (for the test suite)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y samtools
+
+      - name: Check tag matches ADD_BC_VERSION
+        run: |
+          SRC_VER=$(sed -n 's/^#define ADD_BC_VERSION "\([^"]*\)"/\1/p' add_bc.c)
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          if [ -z "$SRC_VER" ] || [ "$SRC_VER" != "$TAG_VER" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match ADD_BC_VERSION \"${SRC_VER:-<missing>}\" in add_bc.c"
+            exit 1
+          fi
+
+      - name: Build static binary
+        run: ./scripts/build_static.sh
+
+      - name: Test static binary
+        run: ./tests/run_tests.sh
+        env:
+          ADD_BC: ${{ github.workspace }}/add_bc_static
+
+      - name: Generate checksums
+        run: sha256sum add_bc_static > sha256sums.txt
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            add_bc_static
+            sha256sums.txt
+          generate_release_notes: true
